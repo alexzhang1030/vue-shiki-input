@@ -40,7 +40,7 @@ export interface VueShikiInputProps {
    */
   lineNumbersColor?: string
   /**
-   * Custom styles
+   * CSS classes for the textarea and highlighted-code layer, respectively
    */
   styles?: {
     textareaClass?: string

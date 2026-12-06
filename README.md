@@ -10,21 +10,22 @@ Inspired by the awesome🤩 shiki playground from [shiki-docs home](https://shik
 
 Check out the [docs](https://vue-shiki-input.vercel.app/)!
 
-> 🔨 Working on docs...
-
 ## Installation
 
 ```bash
-pnpm i vue-shiki-input
+pnpm add vue-shiki-input vue shiki @vueuse/core
 ```
 
 ## Usage
+
+The editor layers its input and highlighted code, so give it an explicit
+height and import its stylesheet. No utility CSS framework is required.
 
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue'
 import { VueShikiInput } from 'vue-shiki-input'
-import 'vue-shiki-input/index.css'
+import 'vue-shiki-input/style.css'
 
 const text = ref('const a = 1;')
 </script>
@@ -32,16 +33,10 @@ const text = ref('const a = 1;')
 <template>
   <VueShikiInput
     v-model="text"
-    class="w-500px h-500px bg-gray-800 text-gray-200"
-    :langs="['javascript']" :themes="['vitesse-dark']"
-    :code-to-html-options="{
-      lang: 'javascript',
-      theme: 'vitesse-dark',
-    }"
-    :offset="{
-      x: 10,
-      y: 50,
-    }"
+    style="width: 100%; max-width: 40rem; height: 16rem"
+    :code-to-html-options="{ lang: 'javascript', theme: 'vitesse-dark' }"
+    :offset="{ x: 12, y: 12 }"
+    auto-background
     line-numbers
   />
 </template>
@@ -89,7 +84,7 @@ export interface VueShikiInputProps {
    */
   lineNumbersColor?: string
   /**
-   * Custom styles
+   * CSS classes for the textarea and highlighted-code layer, respectively
    */
   styles?: {
     textareaClass?: string
@@ -97,13 +92,11 @@ export interface VueShikiInputProps {
   }
   /**
    * Skip loading built-in themes and languages
-   * This will be useful when you sure you don't need built-in themes and languages
+   * Skip fetching the built-in Shiki language and theme registry.
    */
   skipLoadShikiBundled?: boolean
   /**
-   * Editor offset
-   * - x -> padding left+right
-   * - y -> padding top+bottom
+   * Editor padding in pixels: x is horizontal and y is vertical.
    */
   offset?: {
     x: number

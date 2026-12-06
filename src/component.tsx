@@ -64,6 +64,7 @@ export const VueShikiInput = defineComponent({
             innerHTML={output.value}
             class={[
               '__shiki-vue-input-highlighted',
+              props.styles?.codeClass,
             ]}
             style={{
               top: `${-y.value}px`,
@@ -86,6 +87,7 @@ export const VueShikiInput = defineComponent({
                     disabled={props.disabled}
                     class={[
                       '__shiki-vue-input-textarea',
+                      props.styles?.textareaClass,
                       {
                         'has-line-numbers': props.lineNumbers,
                         'is-dark': props.darkTheme || background.value?.type === 'dark',

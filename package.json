@@ -1,7 +1,7 @@
 {
   "name": "vue-shiki-input",
   "type": "module",
-  "version": "2.1.6",
+  "version": "2.1.7",
   "packageManager": "pnpm@12.4.1",
   "description": "A Shiki input component for Vue.",
   "author": "alexzhang1030",

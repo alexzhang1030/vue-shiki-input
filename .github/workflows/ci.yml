@@ -31,3 +31,5 @@ jobs:
         run: nr build
       - name: Lint
         run: nr lint
+      - name: Test
+        run: nr test

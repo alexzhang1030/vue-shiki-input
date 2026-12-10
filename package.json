@@ -36,6 +36,7 @@
   ],
   "scripts": {
     "lint": "eslint .",
+    "test": "vitest run",
     "prepare": "simple-git-hooks",
     "dev": "vite build --watch",
     "build": "vite build",

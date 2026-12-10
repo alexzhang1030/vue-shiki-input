@@ -21,7 +21,7 @@ export function useHighlight(input: Ref<string | undefined>, props: Ref<Resolved
   const preloading = ref(false)
   const loadingOnDemand = ref(false)
   const loadingToHTML = ref(false)
-  const output = ref<string>('')
+  const highlightedHtml = ref<string | null>(null)
   const highlighter = shallowRef<HighlighterCore>()
 
   loadHighlighter({
@@ -35,10 +35,17 @@ export function useHighlight(input: Ref<string | undefined>, props: Ref<Resolved
   const propsCodeToHtmlOptions = computed(() => props.value.codeToHtmlOptions ?? {})
 
   // Preload logic
-  watchEffect(async () => {
-    if (props.value.skipLoadShikiBundled || !highlighter.value || !propsThemes.value.length || !propsLangs.value.length)
+  watchEffect(async (onCleanup) => {
+    const engine = highlighter.value
+    if (props.value.skipLoadShikiBundled || !engine || !propsThemes.value.length || !propsLangs.value.length) {
+      preloading.value = false
       return
+    }
 
+    let active = true
+    onCleanup(() => {
+      active = false
+    })
     preloading.value = true
 
     const [builtinThemes, customThemes] = propsThemes.value.reduce<[string[], ThemeRegistration[]]>((acc, t) => {
@@ -61,55 +68,79 @@ export function useHighlight(input: Ref<string | undefined>, props: Ref<Resolved
       return acc
     }, [[], []])
 
-    const [themes, langs] = await Promise.all([
-      loadThemes(builtinThemes),
-      loadLanguages(builtinLanguages),
-    ])
+    try {
+      const [themes, langs] = await Promise.all([
+        loadThemes(builtinThemes),
+        loadLanguages(builtinLanguages),
+      ])
 
-    await Promise.all([
-      highlighter.value.loadTheme(...customThemes, ...themes),
-      highlighter.value.loadLanguage(...customLanguages, ...langs),
-    ])
-
-    preloading.value = false
+      if (active) {
+        await Promise.all([
+          engine.loadTheme(...customThemes, ...themes),
+          engine.loadLanguage(...customLanguages, ...langs),
+        ])
+      }
+    }
+    catch (error) {
+      if (active)
+        console.error(error)
+    }
+    finally {
+      if (active)
+        preloading.value = false
+    }
   })
 
   watchDebounced(() => [input.value, propsCodeToHtmlOptions.value, highlighter.value, preloading.value] as const, async (
-    [,,highlighter, preloading],
+    [code, options, engine, preloading],
+    _oldValue,
+    onCleanup,
   ) => {
-    if (!highlighter || preloading) {
-      output.value = input.value ?? ''
-      return
-    }
+    let active = true
+    onCleanup(() => {
+      active = false
+    })
 
-    const { loaded: themeLoaded, preloaded: themePreloaded, id: themeId } = currentThemeLoaded(highlighter, props.value.codeToHtmlOptions)
-    const { loaded: langLoaded, preloaded: langPreloaded, id: langId } = currentLangLoaded(highlighter, props.value.codeToHtmlOptions)
-
-    // if current theme / lang is not loaded but preloaded, skip
-    // cause will rerun this fn when loaded
-    if ((!themeLoaded && themePreloaded) || (!langLoaded && langPreloaded) || !themeId)
+    // Null is a separate render state; only Shiki's output may become markup.
+    highlightedHtml.value = null
+    loadingOnDemand.value = false
+    if (!engine || preloading)
       return
 
-    const tasks: Promise<any>[] = []
-    if (!themePreloaded)
-      tasks.push(loadThemes([themeId]).then(themes => highlighter.loadTheme(...themes)))
-    if (!langPreloaded)
-      tasks.push(loadLanguages([langId]).then(langs => highlighter.loadLanguage(...langs)))
+    try {
+      const { loaded: themeLoaded, id: themeId } = currentThemeLoaded(engine, options)
+      const { loaded: langLoaded, id: langId } = currentLangLoaded(engine, options)
+      if (!themeId)
+        return
 
-    if (tasks.length) {
-      loadingOnDemand.value = true
-      await Promise.all(tasks)
-      loadingOnDemand.value = false
+      // A downloaded grammar or theme still needs to be registered with this highlighter.
+      const tasks: Promise<unknown>[] = []
+      if (!themeLoaded)
+        tasks.push(loadThemes([themeId]).then(themes => engine.loadTheme(...themes)))
+      if (langId && !langLoaded)
+        tasks.push(loadLanguages([langId]).then(langs => engine.loadLanguage(...langs)))
+
+      if (tasks.length) {
+        loadingOnDemand.value = true
+        await Promise.all(tasks)
+      }
+
+      if (active) {
+        loadingToHTML.value = true
+        highlightedHtml.value = engine.codeToHtml(code ?? '', options)
+      }
     }
-
-    highlighting(highlighter)
+    catch (error) {
+      if (active)
+        console.error(error)
+    }
+    finally {
+      if (active) {
+        loadingOnDemand.value = false
+        loadingToHTML.value = false
+      }
+    }
   }, { immediate: true })
-
-  function highlighting(highlighter: HighlighterCore) {
-    loadingToHTML.value = true
-    output.value = highlighter.codeToHtml(input.value ?? '', props.value.codeToHtmlOptions)
-    loadingToHTML.value = false
-  }
 
   const background = ref<{ color: string, type: ThemeRegistrationResolved['type'] } | null>(null)
 
@@ -117,7 +148,7 @@ export function useHighlight(input: Ref<string | undefined>, props: Ref<Resolved
     if (!highlighter.value || !props.value || !props.value.autoBackground || preloading.value || loadingOnDemand.value)
       return
     const { loaded } = currentLangLoaded(highlighter.value, props.value.codeToHtmlOptions)
-    if (!loaded)
+    if (!loaded || !currentThemeLoaded(highlighter.value, props.value.codeToHtmlOptions).loaded)
       return
     const theme = getCurrentTheme(props.value.codeToHtmlOptions, highlighter.value)
     if (!theme)
@@ -133,7 +164,7 @@ export function useHighlight(input: Ref<string | undefined>, props: Ref<Resolved
 
   return {
     loading: computed(() => preloading.value || loadingOnDemand.value || loadingToHTML.value),
-    output,
+    highlightedHtml,
     background,
   }
 }

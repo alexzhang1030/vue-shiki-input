@@ -30,7 +30,7 @@ export const VueShikiInput = defineComponent({
     const textareaRef = ref<HTMLTextAreaElement>()
 
     const propsRef = toRef(props) as Ref<ResolvedVueShikiInputProps>
-    const { output, loading, background } = useHighlight(modelValue, propsRef)
+    const { highlightedHtml, loading, background } = useHighlight(modelValue, propsRef)
     const { x, y } = useScroll(textareaRef)
 
     watchEffect(() => {
@@ -61,7 +61,9 @@ export const VueShikiInput = defineComponent({
         >
           <span
             ref={highlightContainerRef}
-            innerHTML={output.value}
+            {...(highlightedHtml.value === null
+              ? { textContent: modelValue.value ?? '' }
+              : { innerHTML: highlightedHtml.value })}
             class={[
               '__shiki-vue-input-highlighted',
               props.styles?.codeClass,
